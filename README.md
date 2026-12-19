@@ -27,7 +27,7 @@ Open `https://fb-skins.<your-subdomain>.workers.dev` in Safari → ⚙︎ → pa
 1. Install the free **Userscripts** app (App Store) and turn it on in Settings → Apps → Safari → Extensions.
 2. In Safari open `https://fb-skins.<your-subdomain>.workers.dev/fb-skins.user.js` and install it from the Userscripts toolbar button.
 3. Open facebook.com/marketplace, tap **FB+** → ⚙︎, enter the Worker address and the same token.
-4. Recommended: in Safari on facebook.com, aA menu → **Request Desktop Website**. The desktop site has the full search; the panel's big buttons make it usable on a phone.
+4. **Required for Events:** in Safari on facebook.com, aA menu → **Request Desktop Website**. Facebook's phone site (m.facebook.com) has no Events search and answers "The link you followed may be broken". The desktop site also has the full Marketplace filters, and the panel's big buttons make it usable on a phone. If you land on that error anyway, the userscript offers a Retry button.
 
 ### Opening links without the Facebook app
 - Links from the home-screen app are handed to Safari with `x-safari-https://`, because the userscript can't run in the home-screen app's built-in viewer. If that ever misbehaves, ⚙︎ → How links open → "Copy the link".

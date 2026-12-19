@@ -137,7 +137,9 @@ const FBURLS = (() => {
 
   // ---------------- Events ----------------
   // Facebook's events search keeps its filters in ?filters=<base64 JSON>.
-  // Each entry looks like  "rp_events_location:0": "{\"name\":\"filter_events_location\",\"args\":\"<id>\"}".
+  // Each entry looks like  "filter_events_date_range:0": "{\"name\":\"filter_events_date\",\"args\":\"2026-12-19~2026-12-20\"}"
+  // (date key checked against Facebook's own filter UI on 2026-12-19; location key is a best guess,
+  // and a key found in a real Facebook URL is always kept).
   function b64encode(s) { return btoa(unescape(encodeURIComponent(s))); }
   function b64decode(s) { return decodeURIComponent(escape(atob(s))); }
 
@@ -172,9 +174,9 @@ const FBURLS = (() => {
       const name = hit && hit[1] && hit[1].name ? hit[1].name : defName;
       f[key] = { name, args: String(args) };
     };
-    set('location', 'rp_events_location:0', 'filter_events_location', p.locationId || null);
+    set('location', 'filter_events_location:0', 'filter_events_location', p.locationId || null);
     const d = eventDates(p.datePreset, p.from, p.to);
-    set('date', 'rp_events_date:0', 'filter_events_date', d ? `${d.from}~${d.to}` : null);
+    set('date', 'filter_events_date_range:0', 'filter_events_date', d ? `${d.from}~${d.to}` : null);
     set('category', 'filter_events_category:0', 'filter_events_category', p.categoryId || null);
     const q = new URLSearchParams();
     q.set('q', p.query || (!p.categoryId && p.categoryName) || 'events');

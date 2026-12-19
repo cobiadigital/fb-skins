@@ -207,6 +207,7 @@
           cats.length ? h('optgroup', { label: 'Facebook categories' }, cats.map((c) => h('option', { value: 'id:' + c.id, selected: c.id === p.categoryId }, c.name))) : null,
           h('optgroup', { label: 'As search words' }, F.EV_CATEGORY_WORDS.filter((w) => !cats.some((c) => c.name.toLowerCase() === w.toLowerCase()))
             .map((w) => h('option', { value: 'w:' + w, selected: !p.categoryId && p.categoryName === w }, w)))),
+        h('p', { class: 'hint', text: 'Events search only works on Facebook’s desktop site. In Safari on facebook.com, tap aA › Request Desktop Website once, or Facebook shows “link may be broken”.' }),
         h('label', { class: 'f', for: 'evq' }, 'Keywords (optional)'),
         h('input', { id: 'evq', type: 'text', placeholder: 'e.g. jazz, trivia, NYE', value: p.query, oninput: upd('query'), enterkeyhint: 'search' }),
         h('div', { class: 'actions' },
