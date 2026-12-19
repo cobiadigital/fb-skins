@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FB Skins</title>
+  <meta name="theme-color" content="#1b2433">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FB Skins">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>FB Skins</h1>
+    <button id="settingsBtn" class="icon" aria-label="Settings">⚙︎</button>
+  </header>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="marketplace" aria-selected="true">Marketplace</button>
+    <button role="tab" data-tab="events">Events</button>
+    <button role="tab" data-tab="saved">Saved <span id="newTotal" class="pill" hidden></span></button>
+  </nav>
+  <main id="main"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <footer class="foot">v<span id="version">…</span></footer>
+  <script src="/fburls.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
