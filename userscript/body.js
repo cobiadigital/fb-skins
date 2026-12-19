@@ -491,6 +491,30 @@
         return el('p', { class: 'muted', text: 'Tip: for the full desktop filters, turn on Request Desktop Website for facebook.com (aA menu in Safari).' });
     }
 
+    // Facebook's phone site (m.facebook.com) has no Events search, and some desktop links 404 there.
+    // When that happens, explain the fix instead of leaving a dead "link may be broken" page.
+    let deadEndShown = false;
+    function isDeadEnd() {
+        if (location.hostname !== 'm.facebook.com') return false;
+        if (!/^\/(events|marketplace|search)/.test(location.pathname)) return false;
+        const t = document.body ? document.body.innerText : '';
+        return /link you followed may be broken|page may have been removed|page isn.t available|content isn.t available/i.test(t);
+    }
+    function checkDeadEnd() {
+        if (deadEndShown || !sheet || !isDeadEnd()) return;
+        deadEndShown = true;
+        const desktopUrl = 'https://www.facebook.com' + location.pathname + location.search;
+        sheet.replaceChildren(el('div', {},
+            el('h2', {}, 'This search needs the desktop site', el('button', { class: 'x', onclick: () => { sheet.hidden = true; } }, '×')),
+            el('p', { text: 'Facebook sent this link to its phone site, which has no Events search (and limited Marketplace filters), so it shows "link may be broken".' }),
+            el('p', { text: 'Fix it once: in Safari tap aA (left of the address) › Request Desktop Website. Safari remembers it for facebook.com. Then tap Retry.' }),
+            el('div', { class: 'btns' },
+                el('button', { class: 'b p', onclick: () => { location.href = desktopUrl; } }, 'Retry'),
+                el('button', { class: 'b', onclick: () => { navigator.clipboard.writeText(desktopUrl).then(() => toast('Link copied')); } }, 'Copy link'))));
+        sheet.hidden = false;
+        if (fab) fab.style.display = '';
+    }
+
     function renderSheet() {
         const kind = pageKind();
         sheet.replaceChildren(kind === 'events' ? eventsPanel() : kind === 'events-other' ? eventsOtherPanel() : marketplacePanel());
@@ -620,6 +644,7 @@
             scanAds();
             mountUi();
             updateFab();
+            checkDeadEnd();
             queueReport();
         }, 300);
     }

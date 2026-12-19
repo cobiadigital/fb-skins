@@ -39,6 +39,11 @@ const FBURLS = (() => {
     'Film', 'Sports', 'Fitness', 'Family', 'Crafts', 'Shopping', 'Networking', 'Gardening',
   ];
 
+  // Facebook event category ids confirmed from real Facebook links. More get learned by the userscript.
+  const EV_KNOWN_CATEGORIES = [
+    { id: '10155994924430727', name: 'Music & Audio' },
+  ];
+
   function ymd(d) {
     const p = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -137,7 +142,9 @@ const FBURLS = (() => {
 
   // ---------------- Events ----------------
   // Facebook's events search keeps its filters in ?filters=<base64 JSON>.
-  // Each entry looks like  "rp_events_location:0": "{\"name\":\"filter_events_location\",\"args\":\"<id>\"}".
+  // Each entry looks like  "filter_events_date_range:0": "{\"name\":\"filter_events_date\",\"args\":\"2026-12-19~2026-12-20\"}"
+  // (date key checked against Facebook's own filter UI on 2026-12-19; location key is a best guess,
+  // and a key found in a real Facebook URL is always kept).
   function b64encode(s) { return btoa(unescape(encodeURIComponent(s))); }
   function b64decode(s) { return decodeURIComponent(escape(atob(s))); }
 
@@ -172,9 +179,9 @@ const FBURLS = (() => {
       const name = hit && hit[1] && hit[1].name ? hit[1].name : defName;
       f[key] = { name, args: String(args) };
     };
-    set('location', 'rp_events_location:0', 'filter_events_location', p.locationId || null);
+    set('location', 'filter_events_location:0', 'filter_events_location', p.locationId || null);
     const d = eventDates(p.datePreset, p.from, p.to);
-    set('date', 'rp_events_date:0', 'filter_events_date', d ? `${d.from}~${d.to}` : null);
+    set('date', 'filter_events_date_range:0', 'filter_events_date', d ? `${d.from}~${d.to}` : null);
     set('category', 'filter_events_category:0', 'filter_events_category', p.categoryId || null);
     const q = new URLSearchParams();
     q.set('q', p.query || (!p.categoryId && p.categoryName) || 'events');
@@ -224,7 +231,7 @@ const FBURLS = (() => {
   }
 
   return {
-    MP_SORTS, MP_CONDITIONS, MP_DAYS, MP_DELIVERY, MP_CATEGORIES, EV_PRESETS, EV_CATEGORY_WORDS,
+    MP_SORTS, MP_CONDITIONS, MP_DAYS, MP_DELIVERY, MP_CATEGORIES, EV_PRESETS, EV_CATEGORY_WORDS, EV_KNOWN_CATEGORIES,
     ymd, eventDates, describeDates, marketplaceUrl, parseMarketplaceUrl, describeMarketplace,
     decodeFilters, eventsUrl, parseEventsUrl, describeEvents, withSearchId, urlFor,
   };

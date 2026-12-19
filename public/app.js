@@ -175,7 +175,8 @@
     const p = state.ev;
     const upd = (k) => (e) => { p[k] = e.target.value; saveDrafts(); };
     const cities = state.places.ev_location || [];
-    const cats = state.places.ev_category || [];
+    const saved = state.places.ev_category || [];
+    const cats = [...saved, ...F.EV_KNOWN_CATEGORIES.filter((k) => !saved.some((c) => c.id === k.id))];
     const editing = state.editing.events;
     const dates = F.eventDates(p.datePreset, p.from, p.to);
     return h('div', {},
@@ -207,6 +208,7 @@
           cats.length ? h('optgroup', { label: 'Facebook categories' }, cats.map((c) => h('option', { value: 'id:' + c.id, selected: c.id === p.categoryId }, c.name))) : null,
           h('optgroup', { label: 'As search words' }, F.EV_CATEGORY_WORDS.filter((w) => !cats.some((c) => c.name.toLowerCase() === w.toLowerCase()))
             .map((w) => h('option', { value: 'w:' + w, selected: !p.categoryId && p.categoryName === w }, w)))),
+        h('p', { class: 'hint', text: 'Events search only works on Facebook’s desktop site. In Safari on facebook.com, tap aA › Request Desktop Website once, or Facebook shows “link may be broken”.' }),
         h('label', { class: 'f', for: 'evq' }, 'Keywords (optional)'),
         h('input', { id: 'evq', type: 'text', placeholder: 'e.g. jazz, trivia, NYE', value: p.query, oninput: upd('query'), enterkeyhint: 'search' }),
         h('div', { class: 'actions' },
@@ -317,7 +319,7 @@
   }
 
   async function importLink() {
-    const raw = $('#imp').value.trim();
+    const raw = $('#imp').value.trim().replace(/&amp;/g, '&'); // links copied from some apps arrive HTML-escaped
     let u;
     try { u = new URL(raw); } catch { toast('That is not a link'); return; }
     if (!/facebook\.com$/.test(u.hostname)) { toast('Not a Facebook link'); return; }
