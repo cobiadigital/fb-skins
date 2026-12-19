@@ -56,6 +56,11 @@
         'Film', 'Sports', 'Fitness', 'Family', 'Crafts', 'Shopping', 'Networking', 'Gardening',
       ];
 
+      // Facebook event category ids confirmed from real Facebook links. More get learned by the userscript.
+      const EV_KNOWN_CATEGORIES = [
+        { id: '10155994924430727', name: 'Music & Audio' },
+      ];
+
       function ymd(d) {
         const p = (n) => String(n).padStart(2, '0');
         return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -243,7 +248,7 @@
       }
 
       return {
-        MP_SORTS, MP_CONDITIONS, MP_DAYS, MP_DELIVERY, MP_CATEGORIES, EV_PRESETS, EV_CATEGORY_WORDS,
+        MP_SORTS, MP_CONDITIONS, MP_DAYS, MP_DELIVERY, MP_CATEGORIES, EV_PRESETS, EV_CATEGORY_WORDS, EV_KNOWN_CATEGORIES,
         ymd, eventDates, describeDates, marketplaceUrl, parseMarketplaceUrl, describeMarketplace,
         decodeFilters, eventsUrl, parseEventsUrl, describeEvents, withSearchId, urlFor,
       };

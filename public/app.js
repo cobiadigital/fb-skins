@@ -175,7 +175,8 @@
     const p = state.ev;
     const upd = (k) => (e) => { p[k] = e.target.value; saveDrafts(); };
     const cities = state.places.ev_location || [];
-    const cats = state.places.ev_category || [];
+    const saved = state.places.ev_category || [];
+    const cats = [...saved, ...F.EV_KNOWN_CATEGORIES.filter((k) => !saved.some((c) => c.id === k.id))];
     const editing = state.editing.events;
     const dates = F.eventDates(p.datePreset, p.from, p.to);
     return h('div', {},
@@ -318,7 +319,7 @@
   }
 
   async function importLink() {
-    const raw = $('#imp').value.trim();
+    const raw = $('#imp').value.trim().replace(/&amp;/g, '&'); // links copied from some apps arrive HTML-escaped
     let u;
     try { u = new URL(raw); } catch { toast('That is not a link'); return; }
     if (!/facebook\.com$/.test(u.hostname)) { toast('Not a Facebook link'); return; }
