@@ -41,7 +41,28 @@ const FBURLS = (() => {
 
   // Facebook event category ids confirmed from real Facebook links. More get learned by the userscript.
   const EV_KNOWN_CATEGORIES = [
+    { id: '408796459759099', name: 'Classics' },
+    { id: '2104121139850100', name: 'Comedy' },
+    { id: '218604428523167', name: 'Crafts' },
+    { id: '131382910960785', name: 'Dance' },
+    { id: '265736553952737', name: 'Drinks' },
+    { id: '1051372811541370', name: 'Fitness & Workouts' },
+    { id: '2277460678954260', name: 'Foods' },
+    { id: '10156104417160727', name: 'Games' },
+    { id: '1567782036806700', name: 'Gardening' },
+    { id: '1266205950078173', name: 'Health & Medical' },
+    { id: '364762677359375', name: 'Healthy Living & Self-Care' },
+    { id: '815763875218192', name: 'Home & Garden' },
     { id: '10155994924430727', name: 'Music & Audio' },
+    { id: '2375346995933355', name: 'Parties' },
+    { id: '2360264360882382', name: 'Professional Networking' },
+    { id: '780572978806377', name: 'Religions' },
+    { id: '763753720643356', name: 'Shopping' },
+    { id: '2069043976695032', name: 'Social Issues' },
+    { id: '10155868806390727', name: 'Sports' },
+    { id: '416229831893110', name: 'Theater' },
+    { id: '10155994923880727', name: 'TV & Movies' },
+    { id: '1118260531654782', name: 'Visual Arts' },
   ];
 
   function ymd(d) {
@@ -172,7 +193,23 @@ const FBURLS = (() => {
   }
 
   /** p: { query, locationId, categoryId, categoryName, datePreset, from, to }. base: filters decoded from a real Facebook URL, whose key names are kept. */
+  // With a city but no keywords or category, Facebook's city page lists every
+  // event: /events/explore/<slug>/<city id>/[today/]. It has no date filter
+  // beyond "today", so the wanted dates ride along as ?fbskin_dates=from~to
+  // and the userscript's Phone view hides events outside them.
+  function exploreUrl(p) {
+    const d = eventDates(p.datePreset, p.from, p.to);
+    const today = ymd(new Date());
+    const slug = String(p.locationName || 'city').toLowerCase().normalize('NFKD')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'city';
+    let url = FB + '/events/explore/' + slug + '/' + encodeURIComponent(p.locationId) + '/';
+    if (d && d.from === today && d.to === today) url += 'today/';
+    else if (d) url += '?fbskin_dates=' + d.from + '~' + d.to;
+    return url;
+  }
+
   function eventsUrl(p, base = {}) {
+    if (p.locationId && !String(p.query || '').trim() && !p.categoryId && !p.categoryName) return exploreUrl(p);
     const f = { ...base };
     const set = (word, defKey, defName, args) => {
       const hit = findFilter(f, word);
@@ -196,6 +233,14 @@ const FBURLS = (() => {
 
   function parseEventsUrl(href) {
     const u = new URL(href);
+    const ex = u.pathname.match(/^\/events\/explore\/[^/]+\/(\d+)\/?([a-z_]*)/);
+    if (ex) {
+      const p = { query: '', locationId: ex[1], categoryId: '', datePreset: 'any', from: '', to: '', filters: {}, explore: true };
+      const dates = String(u.searchParams.get('fbskin_dates') || '').match(/^(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/);
+      if (dates) { p.datePreset = 'range'; p.from = dates[1]; p.to = dates[2]; }
+      else if (ex[2] === 'today') { p.datePreset = 'today'; }
+      return p;
+    }
     if (!/^\/events\/search/.test(u.pathname)) return null;
     const filters = decodeFilters(u.searchParams.get('filters'));
     const p = { query: u.searchParams.get('q') || '', locationId: '', categoryId: '', datePreset: 'any', from: '', to: '', filters };
@@ -236,7 +281,7 @@ const FBURLS = (() => {
   return {
     MP_SORTS, MP_CONDITIONS, MP_DAYS, MP_DELIVERY, MP_CATEGORIES, EV_PRESETS, EV_CATEGORY_WORDS, EV_KNOWN_CATEGORIES,
     ymd, eventDates, describeDates, marketplaceUrl, parseMarketplaceUrl, describeMarketplace,
-    decodeFilters, eventsUrl, parseEventsUrl, describeEvents, withSearchId, urlFor,
+    decodeFilters, eventsUrl, exploreUrl, parseEventsUrl, describeEvents, withSearchId, urlFor,
   };
 })();
 // ---- FBURLS END ----

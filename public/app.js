@@ -189,7 +189,7 @@
         } },
           h('option', { value: '' }, cities.length ? 'Pick a city…' : 'No cities saved yet'),
           cities.map((c) => h('option', { value: c.id, selected: c.id === p.locationId }, c.name))),
-        cities.length ? null : h('p', { class: 'hint' }, 'Add cities from Facebook: open Events search in Safari, pick a city in Facebook’s Location filter, then tap “Save city” in the FB Skins panel. Or paste such a link below in Settings.'),
+        cities.length ? null : h('p', { class: 'hint' }, 'Add cities from Facebook: open Events search in Safari and pick any city in Facebook’s Location filter. The userscript adds it here automatically. Or paste such a link in Settings.'),
         h('label', { class: 'f' }, 'When'),
         chipGroup(F.EV_PRESETS, (v) => p.datePreset === v, (v) => { p.datePreset = v; saveDrafts(); render(); }),
         p.datePreset === 'range' ? h('div', { class: 'row' },
