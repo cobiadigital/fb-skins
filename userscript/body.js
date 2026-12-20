@@ -525,6 +525,57 @@
         }
     }
 
+    // The name Facebook shows for an active filter, from its "Clear filter <Kind>: <name>" button.
+    function pageFilterName(kind) {
+        const prefix = 'Clear filter ' + kind + ': ';
+        for (const b of document.querySelectorAll('[aria-label^="Clear filter "]')) {
+            const label = b.getAttribute('aria-label') || '';
+            if (label.startsWith(prefix)) return label.slice(prefix.length).trim();
+        }
+        return '';
+    }
+
+    // Any city or category picked with Facebook's own filters is remembered in the
+    // app automatically, under the name Facebook shows, so nothing needs saving by hand.
+    const remembered = new Set();
+    async function rememberPageFilters() {
+        if (!connected() || pageKind() !== 'events') return;
+        const p = FBURLS.parseEventsUrl(location.href);
+        if (!p) return;
+        const wanted = [];
+        const city = p.locationId && pageFilterName('Location');
+        if (city) wanted.push(['ev_location', p.locationId, city]);
+        const cat = p.categoryId && pageFilterName('Category');
+        if (cat) wanted.push(['ev_category', p.categoryId, cat]);
+        let changed = false;
+        for (const [kind, id, name] of wanted) {
+            const key = kind + ':' + id + ':' + name;
+            if (remembered.has(key)) continue;
+            remembered.add(key);
+            if ((places[kind] || []).some((c) => c.id === id && c.name === name)) continue;
+            const r = await request('POST', '/api/places', { kind, id, name });
+            if (r.status === 201) changed = true;
+        }
+        if (changed) {
+            await loadPlaces(true);
+            if (sheet && !sheet.hidden && sheet.querySelector('select')) renderSheet();
+            if (phoneEl) renderPhone();
+        }
+    }
+
+    // Leave Phone view and put the cursor in Facebook's own Location box,
+    // which searches any city.
+    function pickCityOnFacebook() {
+        phoneHidden = true;
+        phoneForced = false;
+        try { sessionStorage.setItem('fbskins.phoneHidden', '1'); sessionStorage.removeItem('fbskins.phoneForced'); } catch (e) { /* ignore */ }
+        if (sheet) sheet.hidden = true;
+        renderPhone();
+        const box = document.querySelector('input[aria-label="Location"]');
+        if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); }
+        toast(box ? 'Type a city in Facebook’s Location box' : 'Use Facebook’s Location filter on this page');
+    }
+
     function header(title) {
         return el('h2', {}, title, el('span', {},
             el('button', { class: 'x', 'aria-label': 'Settings', onclick: renderSettings }, '⚙︎'),
@@ -651,9 +702,10 @@
                     el('button', { class: 'b p', onclick: apply }, 'Apply'),
                     el('button', { class: 'b', onclick: () => saveSearchFromPage('events', { ...p, baseFilters: cur.filters, locationName: '', categoryName: '' }, 'Events ' + FBURLS.describeDates(p)) }, 'Save search')),
                 el('div', { class: 'btns' },
-                    p.locationId ? el('button', { class: 'b', onclick: () => savePlace('ev_location', p.locationId, 'City') }, 'Save city') : null,
-                    p.categoryId ? el('button', { class: 'b', onclick: () => savePlace('ev_category', p.categoryId, 'Category') }, 'Save category') : null),
-                p.locationId ? null : el('p', { class: 'muted', text: 'Pick a city in Facebook’s Location filter, then “Save city” appears here.' }),
+                    p.locationId ? el('button', { class: 'b', onclick: () => savePlace('ev_location', p.locationId, pageFilterName('Location') || 'City') }, 'Save city') : null,
+                    p.categoryId ? el('button', { class: 'b', onclick: () => savePlace('ev_category', p.categoryId, pageFilterName('Category') || 'Category') }, 'Save category') : null),
+                el('div', { class: 'btns' }, el('button', { class: 'b', onclick: pickCityOnFacebook }, 'Other city…')),
+                el('p', { class: 'muted', text: 'Any city you pick in Facebook’s Location box is added to this list automatically.' }),
                 savedList('events'),
                 phoneButton(),
                 el('details', {}, el('summary', { class: 'muted', text: 'Filter details' }), el('pre', { text: JSON.stringify(cur.filters, null, 1) })));
@@ -928,6 +980,7 @@
             applyZoom();
             renderPhone();
             queueReport();
+            rememberPageFilters();
         }, 300);
     }
 

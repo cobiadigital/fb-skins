@@ -40,7 +40,7 @@ In Safari's desktop mode, Facebook's Events pages (search and the Events home pa
 Each saved search keeps the ids of everything the userscript has seen on its results page. A visit that starts more than 30 minutes after the previous one counts as a new check; anything first seen since the previous check gets a NEW badge, and the Saved tab shows the count and a "What's new" list. Results only count once you scroll past them, so sort Marketplace searches by **Newest first** for the most useful badges.
 
 ## Events cities and categories
-Facebook filters events by its own numeric city and category ids. To add one: open Events search in Safari, pick the city (and a category if you like) with Facebook's own filters, then tap **FB+ → Save city / Save category**. Or paste that Facebook link into the web app's ⚙︎ → Import. Until a category id is saved, categories are searched as keywords.
+Facebook filters events by its own numeric city and category ids. To add one: open Events search in Safari, pick the city (and a category if you like) with Facebook's own filters, and the userscript adds it to your list automatically, under the name Facebook shows. **FB+ → Other city…** jumps to Facebook's Location box. Or paste that Facebook link into the web app's ⚙︎ → Import. Until a category id is saved, categories are searched as keywords.
 
 ## Development
 - `npm run dev` runs the Worker locally (put `APP_TOKEN=...` in `.dev.vars`).
