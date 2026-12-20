@@ -666,7 +666,7 @@
         const url = el('input', { type: 'url', value: settings.url, placeholder: 'https://fb-skins.<you>.workers.dev' });
         const tok = el('input', { type: 'password', value: settings.token, autocomplete: 'off', placeholder: 'APP_TOKEN' });
         const ads = el('select', {}, [['hide', 'Hide ads'], ['mark', 'Mark ads (dimmed, AD tag)'], ['off', 'Leave ads alone']].map((o) => opt(o, settings.adMode)));
-        const phone = el('select', {}, [['auto', 'Phone view on Events pages (in desktop mode)'], ['always', 'Always use Phone view on Events pages'], ['off', 'Always show Facebook’s page']].map((o) => opt(o, settings.phone)));
+        const phone = el('select', {}, [['auto', 'Phone view on Events pages (on phones)'], ['always', 'Always use Phone view on Events pages'], ['off', 'Always show Facebook’s page']].map((o) => opt(o, settings.phone)));
         sheet.replaceChildren(el('div', {},
             el('h2', {}, 'FB Skins settings', el('button', { class: 'x', onclick: () => { sheet.hidden = true; } }, '×')),
             el('label', { text: 'Your FB Skins address' }), url,
@@ -687,7 +687,8 @@
                     renderPhone();
                 } }, 'Save'),
                 el('button', { class: 'b', onclick: renderSheet }, 'Back')),
-            el('p', { class: 'muted', text: 'FB Skins userscript v' + VERSION })));
+            el('p', { class: 'muted', text: 'FB Skins userscript v' + VERSION }),
+            el('p', { class: 'muted', text: 'Layout check: ' + layoutInfo() })));
     }
 
     // =====================================================================
@@ -703,7 +704,6 @@
     let phoneHidden = false;
     try { phoneHidden = sessionStorage.getItem('fbskins.phoneHidden') === '1'; } catch (e) { /* storage blocked */ }
 
-    // How much the page is shrunk to fit the phone: 980px desktop layout / ~390px screen ≈ 2.5.
     // How much the page is shrunk to fit the screen. Safari's "Request Desktop
     // Website" lays the page out ~980px wide but can report visualViewport.scale
     // as 1, so on a touch phone we also compare against the physical screen width.
@@ -712,14 +712,27 @@
         if (!(layout > 0)) return 1;
         const vv = window.visualViewport;
         let z = vv && vv.width > 0 ? layout / (vv.width * vv.scale) : 1;
+        const sw = phoneScreenWidth();
+        if (sw) z = Math.max(z, layout / sw);
+        return z;
+    }
+    // The screen width in CSS px when this is a touch phone, else 0.
+    function phoneScreenWidth() {
         const touch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
         const sw = screen.width, sh = screen.height;
-        if (touch && sw > 0 && sh > 0) {
-            const landscape = window.matchMedia && window.matchMedia('(orientation: landscape)').matches;
-            const screenW = landscape ? Math.max(sw, sh) : Math.min(sw, sh);
-            if (screenW < 700) z = Math.max(z, layout / screenW);
-        }
-        return z;
+        if (!touch || !(sw > 0) || !(sh > 0)) return 0;
+        const landscape = window.matchMedia && window.matchMedia('(orientation: landscape)').matches;
+        const w = landscape ? Math.max(sw, sh) : Math.min(sw, sh);
+        return w < 700 ? w : 0;
+    }
+    function layoutInfo() {
+        const vv = window.visualViewport;
+        const r = (n) => Math.round(n * 100) / 100;
+        return 'page ' + document.documentElement.clientWidth + '/' + window.innerWidth +
+            ', view ' + (vv ? r(vv.width) + '×' + r(vv.scale) : 'none') +
+            ', screen ' + screen.width + 'x' + screen.height +
+            ', touch ' + (navigator.maxTouchPoints || 0) +
+            ', zoom ' + r(shrinkFactor());
     }
     function phoneZoom() {
         if (settings.phone === 'always') return Math.max(1, Math.min(shrinkFactor(), 4));
@@ -733,7 +746,7 @@
         return k === 'events' || k === 'events-other';
     }
     function phoneViewWanted() {
-        return settings.phone !== 'off' && isEventsList() && (settings.phone === 'always' || phoneZoom() > 1 || phoneForced);
+        return settings.phone !== 'off' && isEventsList() && (settings.phone === 'always' || phoneZoom() > 1 || phoneScreenWidth() > 0 || phoneForced);
     }
     function showPhoneView() {
         phoneHidden = false;
