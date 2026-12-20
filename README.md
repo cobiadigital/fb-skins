@@ -5,7 +5,7 @@ A friendlier Facebook Marketplace and Events, built for an iPhone.
 Facebook has no public API for Marketplace or Events, so this is two pieces that work together:
 
 1. **A Cloudflare Worker + home-screen web app** (`src/`, `public/`). Build Marketplace and Events searches with big buttons, save them, and see how many new items each saved search had at its last check.
-2. **A Safari userscript** (`public/fb-skins.user.js`). It runs on facebook.com in Safari, where you are signed in, and:
+2. **Two Safari userscripts**, one per section: `public/fb-skins-events.user.js` (Events, with the phone-sized Phone view) and `public/fb-skins-marketplace.user.js` (Marketplace). Install one or both. They run on facebook.com in Safari, where you are signed in, and:
    - hides ads (or marks them with a dimmed **AD** tag, your choice),
    - stops Facebook from bouncing you into its app (Smart App Banner, "Open app" banners and prompts, `fb://` and App Store links),
    - adds an **FB+** button with a filter panel: price, listed within, condition, delivery, sort for Marketplace; Today / Tomorrow / This weekend / Next 7 days / pick dates for Events,
@@ -23,10 +23,10 @@ Storage is a SQLite-backed Durable Object, created automatically on deploy. Noth
 ### 2. Install the web app
 Open `https://fb-skins.<your-subdomain>.workers.dev` in Safari → ⚙︎ → paste the token → Save. Then Share → **Add to Home Screen**.
 
-### 3. Install the userscript
+### 3. Install the userscripts
 1. Install the free **Userscripts** app (App Store) and turn it on in Settings → Apps → Safari → Extensions.
-2. In Safari open `https://fb-skins.<your-subdomain>.workers.dev/fb-skins.user.js` and install it from the Userscripts toolbar button.
-3. Open facebook.com/marketplace, tap **FB+** → ⚙︎, enter the Worker address and the same token.
+2. In Safari open `https://fb-skins.<your-subdomain>.workers.dev/fb-skins-events.user.js` and/or `.../fb-skins-marketplace.user.js` and install each from the Userscripts toolbar button. (Also kept in the cut-userscripts repo as `fb-skins-events.js` and `fb-skins-marketplace.js`.) Remove the old combined `fb-skins.user.js` / `fb-skins.js` if you had it.
+3. Open facebook.com/events (and facebook.com/marketplace), tap **FB+** → ⚙︎, enter the Worker address and the same token. Each script keeps its own settings, so enter them once in each.
 4. **Required for Events:** in Safari on facebook.com, aA menu → **Request Desktop Website**. Facebook's phone site (m.facebook.com) has no Events search and answers "The link you followed may be broken". The desktop site also has the full Marketplace filters, and the panel's big buttons make it usable on a phone. If you land on that error anyway, the userscript offers a Retry button.
 
 ### Opening links without the Facebook app

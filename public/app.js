@@ -315,7 +315,7 @@
       h('div', { class: 'card' },
         h('h3', { text: 'Safari userscript' }),
         h('p', { class: 'muted' }, 'Hides or marks ads, stops Facebook bouncing you into its app, adds a filter panel and NEW badges. Install it with the Userscripts app, then in the script’s ⚙︎ panel on Facebook enter this site’s address (', h('code', { text: location.origin }), ') and the same token.'),
-        h('div', { class: 'actions' }, h('a', { class: 'btn', href: '/fb-skins.user.js' }, 'Open userscript')))));
+        h('div', { class: 'actions' }, h('a', { class: 'btn', href: '/fb-skins-events.user.js' }, 'Events userscript'), h('a', { class: 'btn', href: '/fb-skins-marketplace.user.js' }, 'Marketplace userscript')))));
   }
 
   async function importLink() {

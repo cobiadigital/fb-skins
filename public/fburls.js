@@ -1,5 +1,5 @@
 // Facebook URL builders and parsers, shared by the web app.
-// The userscript (fb-skins.user.js) carries a copy of this block: keep the two in step.
+// The userscripts (fb-skins-events.user.js, fb-skins-marketplace.user.js) carry a copy of this block: keep the two in step.
 // ---- FBURLS START ----
 const FBURLS = (() => {
   const FB = 'https://www.facebook.com';

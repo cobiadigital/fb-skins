@@ -1,13 +1,13 @@
 {
   "name": "fb-skins",
-  "version": "0.1.12",
+  "version": "0.2.13",
   "private": true,
   "description": "Friendlier Facebook Marketplace and Events: saved searches, NEW badges, ad hiding. Cloudflare Worker + Safari userscript.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "build:userscript": "node scripts/build-userscript.mjs",
-    "check": "tsc --noEmit && node scripts/build-userscript.mjs --check && node --check public/app.js && node --check public/sw.js && node --check public/fburls.js && node --check public/fb-skins.user.js"
+    "check": "tsc --noEmit && node scripts/build-userscript.mjs --check && node --check public/app.js && node --check public/sw.js && node --check public/fburls.js && node --check public/fb-skins-events.user.js && node --check public/fb-skins-marketplace.user.js"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20251201.0",
