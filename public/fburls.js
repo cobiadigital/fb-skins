@@ -143,8 +143,11 @@ const FBURLS = (() => {
   // ---------------- Events ----------------
   // Facebook's events search keeps its filters in ?filters=<base64 JSON>.
   // Each entry looks like  "filter_events_date_range:0": "{\"name\":\"filter_events_date\",\"args\":\"2026-12-19~2026-12-20\"}"
-  // (date key checked against Facebook's own filter UI on 2026-12-19; location key is a best guess,
-  // and a key found in a real Facebook URL is always kept).
+  // Keys confirmed from real Facebook links (2026-12-20):
+  //   dates     "filter_events_date_range:0"  name filter_events_date      args "2026-12-20" or "2026-12-19~2026-12-20"
+  //   city      "rp_events_location:0"        name filter_events_location  args "<numeric city id>"
+  //   category  "filter_events_category:0"    name filter_events_category  args "<numeric category id>"
+  // A key found in a real Facebook URL is always kept.
   function b64encode(s) { return btoa(unescape(encodeURIComponent(s))); }
   function b64decode(s) { return decodeURIComponent(escape(atob(s))); }
 
@@ -179,16 +182,16 @@ const FBURLS = (() => {
       const name = hit && hit[1] && hit[1].name ? hit[1].name : defName;
       f[key] = { name, args: String(args) };
     };
-    set('location', 'filter_events_location:0', 'filter_events_location', p.locationId || null);
+    set('location', 'rp_events_location:0', 'filter_events_location', p.locationId || null);
     const d = eventDates(p.datePreset, p.from, p.to);
-    set('date', 'filter_events_date_range:0', 'filter_events_date', d ? `${d.from}~${d.to}` : null);
+    set('date', 'filter_events_date_range:0', 'filter_events_date', d ? (d.from === d.to ? d.from : `${d.from}~${d.to}`) : null);
     set('category', 'filter_events_category:0', 'filter_events_category', p.categoryId || null);
     const q = new URLSearchParams();
     q.set('q', p.query || (!p.categoryId && p.categoryName) || 'events');
     const outer = {};
     for (const [k, v] of Object.entries(f)) outer[k] = typeof v === 'string' ? v : JSON.stringify(v);
     if (Object.keys(outer).length) q.set('filters', b64encode(JSON.stringify(outer)));
-    return FB + '/events/search/?' + q.toString();
+    return FB + '/events/search?' + q.toString();
   }
 
   function parseEventsUrl(href) {
