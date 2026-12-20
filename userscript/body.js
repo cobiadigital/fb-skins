@@ -164,7 +164,16 @@
     // 3. Which page are we on, and does it match a saved search?
     // =====================================================================
 
+    // This file is built twice (scripts/build-userscript.mjs): once as the Events
+    // userscript and once as the Marketplace one. PART says which; pages that
+    // belong to the other script count as 'other' here.
     function pageKind() {
+        const k = rawPageKind();
+        if (PART === 'events' && (k === 'marketplace' || k === 'mp-item')) return 'other';
+        if (PART === 'marketplace' && k.startsWith('event')) return 'other';
+        return k;
+    }
+    function rawPageKind() {
         const p = location.pathname;
         if (p.startsWith('/marketplace')) return /^\/marketplace\/item\//.test(p) ? 'mp-item' : 'marketplace';
         if (p.startsWith('/events/search') || /^\/events\/explore\/[^/]+\/\d+/.test(p)) return 'events';
@@ -645,7 +654,8 @@
     let deadEndShown = false;
     function isDeadEnd() {
         if (location.hostname !== 'm.facebook.com') return false;
-        if (!/^\/(events|marketplace|search)/.test(location.pathname)) return false;
+        const mine = PART === 'events' ? /^\/(events|search)/ : /^\/marketplace/;
+        if (!mine.test(location.pathname)) return false;
         const t = document.body ? document.body.innerText : '';
         return /link you followed may be broken|page may have been removed|page isn.t available|content isn.t available/i.test(t);
     }
