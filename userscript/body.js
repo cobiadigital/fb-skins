@@ -99,14 +99,16 @@
     const KEY_SAVED_CACHE = 'savedCache';
 
     const KEY_PHONE = 'phoneLayout'; // 'auto' | 'always' | 'off'
+    const KEY_SOFT = 'softNav'; // 'on' | 'off'
     const KEY_PLACES_CACHE = 'placesCache';
 
-    const settings = { url: '', token: '', adMode: 'hide', phone: 'auto' };
+    const settings = { url: '', token: '', adMode: 'hide', phone: 'auto', soft: 'on' };
     async function loadSettings() {
         settings.url = String(await GM.getValue(KEY_URL, '')).replace(/\/+$/, '');
         settings.token = String(await GM.getValue(KEY_TOKEN, ''));
         settings.adMode = String(await GM.getValue(KEY_ADS, 'hide'));
         settings.phone = String(await GM.getValue(KEY_PHONE, 'auto'));
+        settings.soft = String(await GM.getValue(KEY_SOFT, 'on'));
     }
     const connected = () => Boolean(settings.url && settings.token);
 
@@ -497,7 +499,39 @@
         });
     }
 
-    function go(url) { location.href = url; }
+    // Move to another Facebook page. For Events pages, first try Facebook's own
+    // in-page navigation (like its desktop filters do): push the URL and tell
+    // Facebook's router. If the results don't change within a few seconds, load
+    // the page the normal way.
+    function eventIdsNow() {
+        return eventCards().map((c) => c.id).join(',');
+    }
+    function go(url) {
+        let target;
+        try { target = new URL(url, location.href); } catch (e) { location.href = url; return; }
+        const softOk = settings.soft !== 'off' && target.origin === location.origin &&
+            /^\/events\/(search|explore)\b/.test(target.pathname) && pageKind() === 'events';
+        if (!softOk) { location.href = target.href; return; }
+        const beforeIds = eventIdsNow();
+        const cleanTitle = () => document.title.replace(/^\(\d+\)\s*/, '');
+        const beforeTitle = cleanTitle();
+        const dates = target.searchParams.get('fbskin_dates');
+        try {
+            if (dates) sessionStorage.setItem('fbskins.dates', JSON.stringify({ dates, path: target.pathname }));
+            history.pushState(history.state, '', target.pathname + target.search + target.hash);
+            window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+        } catch (e) { location.href = target.href; return; }
+        if (sheet) sheet.hidden = true;
+        onChange();
+        const started = Date.now();
+        const check = () => {
+            const ids = eventIdsNow();
+            if ((ids && ids !== beforeIds) || cleanTitle() !== beforeTitle) { renderPhone(); return; }
+            if (Date.now() - started > 4000) { location.href = target.href; return; }
+            setTimeout(check, 400);
+        };
+        setTimeout(check, 600);
+    }
 
     async function saveSearchFromPage(kind, params, suggested) {
         if (!connected()) { renderSettings(); return; }
@@ -739,6 +773,7 @@
         const url = el('input', { type: 'url', value: settings.url, placeholder: 'https://fb-skins.<you>.workers.dev' });
         const tok = el('input', { type: 'password', value: settings.token, autocomplete: 'off', placeholder: 'APP_TOKEN' });
         const ads = el('select', {}, [['hide', 'Hide ads'], ['mark', 'Mark ads (dimmed, AD tag)'], ['off', 'Leave ads alone']].map((o) => opt(o, settings.adMode)));
+        const soft = el('select', {}, [['on', 'Update results in place (faster)'], ['off', 'Reload the page']].map((o) => opt(o, settings.soft)));
         const phone = el('select', {}, [['auto', 'Phone view on Events pages (on phones)'], ['always', 'Always use Phone view on Events pages'], ['off', 'Always show Facebook’s page']].map((o) => opt(o, settings.phone)));
         sheet.replaceChildren(el('div', {},
             el('h2', {}, 'FB Skins settings', el('button', { class: 'x', onclick: () => { sheet.hidden = true; } }, '×')),
@@ -746,12 +781,14 @@
             el('label', { text: 'App token' }), tok,
             el('label', { text: 'Ads' }), ads,
             el('label', { text: 'Layout' }), phone,
+            el('label', { text: 'When filters change' }), soft,
             el('div', { class: 'btns' },
                 el('button', { class: 'b p', onclick: async () => {
                     await GM.setValue(KEY_URL, url.value.trim().replace(/\/+$/, ''));
                     await GM.setValue(KEY_TOKEN, tok.value.trim());
                     await GM.setValue(KEY_ADS, ads.value);
                     await GM.setValue(KEY_PHONE, phone.value);
+                    await GM.setValue(KEY_SOFT, soft.value);
                     await loadSettings();
                     const r = await request('GET', '/api/searches');
                     toast(r.status === 200 ? 'Connected' : (r.data.error || 'Could not connect'));
