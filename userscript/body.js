@@ -96,11 +96,15 @@
     const KEY_ADS = 'adMode'; // 'hide' | 'mark' | 'off'
     const KEY_SAVED_CACHE = 'savedCache';
 
-    const settings = { url: '', token: '', adMode: 'hide' };
+    const KEY_PHONE = 'phoneLayout'; // 'auto' | 'off'
+    const KEY_PLACES_CACHE = 'placesCache';
+
+    const settings = { url: '', token: '', adMode: 'hide', phone: 'auto' };
     async function loadSettings() {
         settings.url = String(await GM.getValue(KEY_URL, '')).replace(/\/+$/, '');
         settings.token = String(await GM.getValue(KEY_TOKEN, ''));
         settings.adMode = String(await GM.getValue(KEY_ADS, 'hide'));
+        settings.phone = String(await GM.getValue(KEY_PHONE, 'auto'));
     }
     const connected = () => Boolean(settings.url && settings.token);
 
@@ -134,6 +138,22 @@
             savedSearches = r.data.searches || [];
             await GM.setValue(KEY_SAVED_CACHE, { at: Date.now(), list: savedSearches });
         } else if (cache) savedSearches = cache.list;
+    }
+
+    // Saved cities and categories (Facebook ids) for the city/category pickers.
+    let places = { ev_location: [], ev_category: [] };
+    async function loadPlaces(force) {
+        const cache = await GM.getValue(KEY_PLACES_CACHE, null);
+        if (cache && !force && Date.now() - cache.at < 10 * 60 * 1000) { places = cache.data; return; }
+        const r = await request('GET', '/api/places');
+        if (r.status === 200) {
+            places = r.data;
+            await GM.setValue(KEY_PLACES_CACHE, { at: Date.now(), data: places });
+        } else if (cache) places = cache.data;
+    }
+    function eventCategories() {
+        const saved = places.ev_category || [];
+        return [...saved, ...FBURLS.EV_KNOWN_CATEGORIES.filter((k) => !saved.some((c) => c.id === k.id))];
     }
 
     // =====================================================================
@@ -333,6 +353,7 @@
             newIds = new Set(r.data.newIds || []);
             paintBadges();
             updateFab();
+            renderPhone();
         }
     }
 
@@ -380,6 +401,31 @@
         .pill { background: #22c55e; color: #04210f; border-radius: 999px; padding: 1px 7px; font-size: 12px; font-weight: 800; margin-left: 6px; }
         .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 90px); z-index: 2147483647; background: #000d; color: #fff;
                  padding: 10px 14px; border-radius: 11px; font-size: 14px; max-width: 90vw; }
+        .phone { position: fixed; top: 0; left: 0; z-index: 2147483645; background: #f0f2f5; color: #111827; display: flex; flex-direction: column; font-size: 16px; line-height: 1.35; }
+        .phead { padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: #fff; border-bottom: 1px solid #dde1e7; }
+        .ptitle { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+        .ptitle .count { font-weight: 600; color: #65676b; font-size: 16px; }
+        .psum { color: #65676b; font-size: 14px; margin-top: 2px; }
+        .phone .btns { margin-top: 10px; }
+        .list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 10px calc(env(safe-area-inset-bottom) + 20px); }
+        .card { display: flex; gap: 12px; background: #fff; border-radius: 14px; padding: 10px; margin-bottom: 10px; color: inherit; text-decoration: none; box-shadow: 0 1px 2px #0001; }
+        .card img, .card .noimg { width: 92px; height: 92px; border-radius: 10px; object-fit: cover; flex: none; background: #e4e6eb; }
+        .card .info { min-width: 0; }
+        .card .date { color: #d93025; font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .02em; }
+        .card .title { font-weight: 700; font-size: 17px; margin: 2px 0; }
+        .card .place, .card .social { color: #65676b; font-size: 14px; }
+        .newtag { display: inline-block; background: #22c55e; color: #04210f; font-weight: 800; font-size: 11px; padding: 2px 6px; border-radius: 6px; margin-bottom: 3px; }
+        .phone .empty { padding: 30px 10px; text-align: center; }
+        .phone button.b { background: #e4e6eb; color: #111827; border-color: #e4e6eb; }
+        .phone button.b.p { background: #1668d8; color: #fff; border-color: #1668d8; }
+        .more { width: 100%; }
+        @media (prefers-color-scheme: dark) {
+            .phone { background: #18191a; color: #e4e6eb; }
+            .phead, .card { background: #242526; border-color: #3a3b3c; }
+            .psum, .ptitle .count, .card .place, .card .social { color: #b0b3b8; }
+            .card .date { color: #ff6b5e; }
+            .phone button.b { background: #3a3b3c; color: #e4e6eb; border-color: #3a3b3c; }
+        }
         pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; background: #1b2433; padding: 8px; border-radius: 8px; }
         @media (prefers-color-scheme: light) {
             .sheet { background: #f7f8fb; color: #111827; }
@@ -427,7 +473,7 @@
     function updateFab() {
         if (!fab) return;
         const kind = pageKind();
-        fab.style.display = kind === 'other' || kind === 'mp-item' ? 'none' : '';
+        fab.style.display = kind === 'other' || kind === 'mp-item' || phoneEl ? 'none' : '';
         fab.querySelectorAll('.n').forEach((n) => n.remove());
         if (newIds.size) fab.appendChild(el('span', { class: 'n', text: String(newIds.size) }));
     }
@@ -569,6 +615,18 @@
                     el('div', {}, el('label', { text: 'From' }), el('input', { type: 'date', value: p.from || '', onchange: (e) => { p.from = e.target.value; if (!p.to || p.to < p.from) p.to = p.from; draw(); } })),
                     el('div', {}, el('label', { text: 'To' }), el('input', { type: 'date', value: p.to || '', min: p.from || '', onchange: (e) => { p.to = e.target.value; draw(); } }))) : null,
                 el('p', { class: 'muted', text: d ? (d.from === d.to ? d.from : `${d.from} to ${d.to}`) : 'Any date' }),
+                el('label', { text: 'City' }),
+                el('select', { onchange: (e) => { p.locationId = e.target.value; } },
+                    el('option', { value: '' }, 'Any city'),
+                    p.locationId && !(places.ev_location || []).some((c) => c.id === p.locationId)
+                        ? el('option', { value: p.locationId, selected: true }, 'This page’s city') : null,
+                    (places.ev_location || []).map((c) => el('option', { value: c.id, selected: c.id === p.locationId }, c.name))),
+                el('label', { text: 'Category' }),
+                el('select', { onchange: (e) => { p.categoryId = e.target.value; } },
+                    el('option', { value: '' }, 'Any category'),
+                    p.categoryId && !eventCategories().some((c) => c.id === p.categoryId)
+                        ? el('option', { value: p.categoryId, selected: true }, 'This page’s category') : null,
+                    eventCategories().map((c) => el('option', { value: c.id, selected: c.id === p.categoryId }, c.name))),
                 el('label', { text: 'Keywords' }),
                 el('input', { type: 'text', value: p.query || '', oninput: (e) => { p.query = e.target.value; }, enterkeyhint: 'search' }),
                 el('div', { class: 'btns' },
@@ -579,6 +637,9 @@
                     p.categoryId ? el('button', { class: 'b', onclick: () => savePlace('ev_category', p.categoryId, 'Category') }, 'Save category') : null),
                 p.locationId ? null : el('p', { class: 'muted', text: 'Pick a city in Facebook’s Location filter, then “Save city” appears here.' }),
                 savedList('events'),
+                phoneHidden && phoneZoom() > 1 ? el('div', { class: 'btns' }, el('button', { class: 'b', onclick: () => {
+                    phoneHidden = false; try { sessionStorage.removeItem('fbskins.phoneHidden'); } catch (e) { /* ignore */ } sheet.hidden = true; renderPhone();
+                } }, 'Phone view')) : null,
                 el('details', {}, el('summary', { class: 'muted', text: 'Filter details' }), el('pre', { text: JSON.stringify(cur.filters, null, 1) })));
         };
         return body();
@@ -601,24 +662,159 @@
         const url = el('input', { type: 'url', value: settings.url, placeholder: 'https://fb-skins.<you>.workers.dev' });
         const tok = el('input', { type: 'password', value: settings.token, autocomplete: 'off', placeholder: 'APP_TOKEN' });
         const ads = el('select', {}, [['hide', 'Hide ads'], ['mark', 'Mark ads (dimmed, AD tag)'], ['off', 'Leave ads alone']].map((o) => opt(o, settings.adMode)));
+        const phone = el('select', {}, [['auto', 'Phone view on Events search (in desktop mode)'], ['off', 'Always show Facebook’s page']].map((o) => opt(o, settings.phone)));
         sheet.replaceChildren(el('div', {},
             el('h2', {}, 'FB Skins settings', el('button', { class: 'x', onclick: () => { sheet.hidden = true; } }, '×')),
             el('label', { text: 'Your FB Skins address' }), url,
             el('label', { text: 'App token' }), tok,
             el('label', { text: 'Ads' }), ads,
+            el('label', { text: 'Layout' }), phone,
             el('div', { class: 'btns' },
                 el('button', { class: 'b p', onclick: async () => {
                     await GM.setValue(KEY_URL, url.value.trim().replace(/\/+$/, ''));
                     await GM.setValue(KEY_TOKEN, tok.value.trim());
                     await GM.setValue(KEY_ADS, ads.value);
+                    await GM.setValue(KEY_PHONE, phone.value);
                     await loadSettings();
                     const r = await request('GET', '/api/searches');
                     toast(r.status === 200 ? 'Connected' : (r.data.error || 'Could not connect'));
-                    if (r.status === 200) { await loadSaved(true); queueReport(); }
+                    if (r.status === 200) { await loadSaved(true); await loadPlaces(true); queueReport(); }
                     renderSheet();
+                    renderPhone();
                 } }, 'Save'),
                 el('button', { class: 'b', onclick: renderSheet }, 'Back')),
             el('p', { class: 'muted', text: 'FB Skins userscript v' + VERSION })));
+    }
+
+    // =====================================================================
+    // 6b. Phone view for Events search in Safari's desktop mode
+    //
+    // Facebook's phone site has no Events search, and the desktop site is tiny
+    // on a phone. Instead of fighting Facebook's CSS, read the event cards out of
+    // its results and show them in our own phone-sized list. The Facebook page
+    // keeps running underneath, so scrolling it still loads more results.
+    // =====================================================================
+
+    let phoneEl = null;
+    let phoneHidden = false;
+    try { phoneHidden = sessionStorage.getItem('fbskins.phoneHidden') === '1'; } catch (e) { /* storage blocked */ }
+
+    // How much the page is shrunk to fit the phone: 980px desktop layout / ~390px screen ≈ 2.5.
+    function shrinkFactor() {
+        const vv = window.visualViewport;
+        const layout = document.documentElement.clientWidth || window.innerWidth;
+        const shown = vv ? vv.width * vv.scale : window.innerWidth;
+        return shown > 0 ? layout / shown : 1;
+    }
+    function phoneZoom() {
+        const z = shrinkFactor();
+        return z > 1.4 ? Math.min(z, 4) : 1;
+    }
+    function phoneViewWanted() {
+        return settings.phone !== 'off' && pageKind() === 'events' && phoneZoom() > 1;
+    }
+
+    function applyZoom() {
+        if (!host) return;
+        const z = phoneZoom();
+        host.style.zoom = z > 1 ? String(z) : '';
+        if (phoneEl) {
+            phoneEl.style.width = (document.documentElement.clientWidth / z) + 'px';
+            phoneEl.style.height = (window.innerHeight / z) + 'px';
+        }
+    }
+
+    function eventCards() {
+        const feed = document.querySelector('[role="main"] [role="feed"]') || document.querySelector('[role="feed"]');
+        const units = feed ? Array.from(feed.children) : Array.from(document.querySelectorAll('[role="main"] [role="article"]'));
+        const out = [];
+        const seen = new Set();
+        for (const u of units) {
+            if (u.closest('[data-fbskins-ad]') || u.dataset.fbskinsAd) continue;
+            const a = u.querySelector('a[href*="/events/"]');
+            const id = a && itemIdOf(a);
+            if (!id || seen.has(id)) continue;
+            seen.add(id);
+            const lines = Array.from(u.querySelectorAll('span'))
+                .filter((sp) => !sp.querySelector('span') && cleanTextOf(sp))
+                .map((sp) => cleanTextOf(sp))
+                .filter((t, i, arr) => arr.indexOf(t) === i && !/^(interested|share|going|more|see more)$/i.test(t));
+            if (lines.some((t) => /^sponsored$/i.test(t))) continue;
+            const social = lines.find((t) => /\b(interested|going)\b/i.test(t)) || '';
+            const rest = lines.filter((t) => t !== social);
+            const img = u.querySelector('img');
+            out.push({
+                id,
+                href: 'https://www.facebook.com/events/' + id + '/',
+                date: rest[0] || '',
+                title: rest[1] || rest[0] || 'Event',
+                place: rest[2] || '',
+                social,
+                img: img ? img.currentSrc || img.src : '',
+            });
+        }
+        return out;
+    }
+
+    function phoneSummary() {
+        const p = FBURLS.parseEventsUrl(location.href) || {};
+        const city = (places.ev_location || []).find((c) => c.id === p.locationId);
+        const cat = eventCategories().find((c) => c.id === p.categoryId);
+        const bits = [p.query ? '“' + p.query + '”' : 'All events'];
+        if (city) bits.push(city.name); else if (p.locationId) bits.push('chosen city');
+        if (cat) bits.push(cat.name);
+        bits.push(FBURLS.describeDates(p));
+        return bits.join(' · ');
+    }
+
+    function loadMoreFromFacebook() {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+    }
+
+    function renderPhone() {
+        if (!root) return;
+        const want = phoneViewWanted() && !phoneHidden;
+        if (!want) {
+            if (phoneEl) { phoneEl.remove(); phoneEl = null; }
+            document.documentElement.style.removeProperty('overflow');
+            updateFab();
+            return;
+        }
+        if (!phoneEl) {
+            phoneEl = el('div', { class: 'phone' });
+            root.insertBefore(phoneEl, root.firstChild.nextSibling);
+        }
+        applyZoom();
+        if (fab) fab.style.display = 'none';
+        const list = phoneEl.querySelector('.list');
+        const keepScroll = list ? list.scrollTop : 0;
+        const cards = eventCards();
+        const s = activeSearch();
+        const listEl = el('div', { class: 'list' },
+            cards.length ? cards.map((c) => el('a', { class: 'card', href: c.href },
+                c.img ? el('img', { src: c.img, alt: '', loading: 'lazy' }) : el('div', { class: 'noimg' }),
+                el('div', { class: 'info' },
+                    newIds.has(c.id) ? el('span', { class: 'newtag', text: 'NEW' }) : null,
+                    el('div', { class: 'date', text: c.date }),
+                    el('div', { class: 'title', text: c.title }),
+                    c.place ? el('div', { class: 'place', text: c.place }) : null,
+                    c.social ? el('div', { class: 'social', text: c.social }) : null)))
+                : el('p', { class: 'muted empty', text: 'Waiting for Facebook’s results… If nothing shows, tap “Facebook page” to see what Facebook is showing.' }),
+            cards.length ? el('button', { class: 'b more', onclick: () => { loadMoreFromFacebook(); setTimeout(renderPhone, 1500); } }, 'Load more') : null);
+        phoneEl.replaceChildren(
+            el('div', { class: 'phead' },
+                el('div', { class: 'ptitle' }, 'Events', el('span', { class: 'count', text: cards.length ? ' · ' + cards.length : '' }),
+                    newIds.size ? el('span', { class: 'pill', text: newIds.size + ' new' }) : null),
+                el('div', { class: 'psum', text: s ? s.name + ' · ' + phoneSummary() : phoneSummary() }),
+                el('div', { class: 'btns' },
+                    el('button', { class: 'b p', onclick: () => { renderSheet(); sheet.hidden = false; } }, 'Filters'),
+                    el('button', { class: 'b', onclick: () => { phoneHidden = true; try { sessionStorage.setItem('fbskins.phoneHidden', '1'); } catch (e) { /* ignore */ } renderPhone(); toast('Tap FB+ › Phone view to come back'); } }, 'Facebook page'))),
+            listEl);
+        listEl.scrollTop = keepScroll;
+        // Reaching the end of our list asks Facebook for more.
+        listEl.addEventListener('scroll', () => {
+            if (listEl.scrollTop + listEl.clientHeight > listEl.scrollHeight - 400) loadMoreFromFacebook();
+        }, { passive: true });
     }
 
     // =====================================================================
@@ -645,6 +841,8 @@
             mountUi();
             updateFab();
             checkDeadEnd();
+            applyZoom();
+            renderPhone();
             queueReport();
         }, 300);
     }
@@ -653,7 +851,9 @@
         removeSmartBanner(document);
         await loadSettings();
         mountUi();
-        if (connected()) await loadSaved(false);
+        if (connected()) { await loadSaved(false); await loadPlaces(false); }
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { applyZoom(); });
+        window.addEventListener('resize', applyZoom);
         onChange();
         new MutationObserver(onChange).observe(document.body, { childList: true, subtree: true });
         window.addEventListener('popstate', onChange);
