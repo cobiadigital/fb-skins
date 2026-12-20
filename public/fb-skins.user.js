@@ -906,9 +906,7 @@
     // Leave Phone view and put the cursor in Facebook's own Location box,
     // which searches any city.
     function pickCityOnFacebook() {
-        phoneHidden = true;
-        phoneForced = false;
-        try { sessionStorage.setItem('fbskins.phoneHidden', '1'); sessionStorage.removeItem('fbskins.phoneForced'); } catch (e) { /* ignore */ }
+        hidePhoneHere();
         if (sheet) sheet.hidden = true;
         renderPhone();
         const box = document.querySelector('input[aria-label="Location"]');
@@ -1115,8 +1113,18 @@
     // =====================================================================
 
     let phoneEl = null;
-    let phoneHidden = false;
-    try { phoneHidden = sessionStorage.getItem('fbskins.phoneHidden') === '1'; } catch (e) { /* storage blocked */ }
+    // "Facebook page" hides Phone view for this page only; the next search or
+    // city page gets Phone view again.
+    const pageKey = () => location.pathname + location.search;
+    function phoneHiddenHere() {
+        try { return sessionStorage.getItem('fbskins.phoneHidden') === pageKey(); } catch (e) { return false; }
+    }
+    let phoneHidden = phoneHiddenHere();
+    function hidePhoneHere() {
+        phoneHidden = true;
+        phoneForced = false;
+        try { sessionStorage.setItem('fbskins.phoneHidden', pageKey()); sessionStorage.removeItem('fbskins.phoneForced'); } catch (e) { /* ignore */ }
+    }
 
     // How much the page is shrunk to fit the screen. Safari's "Request Desktop
     // Website" lays the page out ~980px wide but can report visualViewport.scale
@@ -1336,7 +1344,7 @@
                 el('div', { class: 'psum', text: s ? s.name + ' · ' + phoneSummary() : phoneSummary() }),
                 el('div', { class: 'btns' },
                     el('button', { class: 'b p', onclick: openSheet }, 'Filters'),
-                    el('button', { class: 'b', onclick: () => { phoneHidden = true; phoneForced = false; try { sessionStorage.setItem('fbskins.phoneHidden', '1'); sessionStorage.removeItem('fbskins.phoneForced'); } catch (e) { /* ignore */ } renderPhone(); toast('Tap FB+ › Phone view to come back'); } }, 'Facebook page'))),
+                    el('button', { class: 'b', onclick: () => { hidePhoneHere(); renderPhone(); toast('Tap FB+ › Phone view to come back'); } }, 'Facebook page'))),
             listEl);
         listEl.scrollTop = keepScroll;
         // Reaching the end of our list asks Facebook for more.
@@ -1362,6 +1370,7 @@
                 newIds = new Set();
                 seenState = null;
                 lastAutoMore = { count: -1, tries: 0 };
+                phoneHidden = phoneHiddenHere();
                 adCount = 0;
                 if (sheet) sheet.hidden = true;
             }
