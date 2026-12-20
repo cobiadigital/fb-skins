@@ -9,6 +9,8 @@
     (function captureSavedSearch() {
         try {
             const u = new URL(location.href);
+            const dates = u.searchParams.get('fbskin_dates');
+            if (dates) sessionStorage.setItem('fbskins.dates', JSON.stringify({ dates, path: u.pathname }));
             const id = u.searchParams.get('fbskin');
             if (!id) return;
             u.searchParams.delete('fbskin');
@@ -163,7 +165,7 @@
     function pageKind() {
         const p = location.pathname;
         if (p.startsWith('/marketplace')) return /^\/marketplace\/item\//.test(p) ? 'mp-item' : 'marketplace';
-        if (p.startsWith('/events/search')) return 'events';
+        if (p.startsWith('/events/search') || /^\/events\/explore\/[^/]+\/\d+/.test(p)) return 'events';
         if (/^\/events\/\d{6,}/.test(p)) return 'event-item';
         if (p.startsWith('/events')) return 'events-other';
         return 'other';
@@ -543,7 +545,7 @@
         const p = FBURLS.parseEventsUrl(location.href);
         if (!p) return;
         const wanted = [];
-        const city = p.locationId && pageFilterName('Location');
+        const city = p.locationId && (pageFilterName('Location') || (p.explore && ((document.title.match(/Events in (.+?) \| Facebook/) || [])[1] || '').trim()));
         if (city) wanted.push(['ev_location', p.locationId, city]);
         const cat = p.categoryId && pageFilterName('Category');
         if (cat) wanted.push(['ev_category', p.categoryId, cat]);
@@ -671,8 +673,10 @@
         const cur = FBURLS.parseEventsUrl(location.href) || { filters: {} };
         const p = { ...cur };
         if (!p.datePreset) p.datePreset = 'any';
+        if (cur.explore && !cur.from) { const w = wantedDates(); if (w) Object.assign(p, { datePreset: 'range', from: w.from, to: w.to }); }
+        const cityName = () => ((places.ev_location || []).find((c) => c.id === p.locationId) || {}).name || '';
         const draw = () => sheet.replaceChildren(body());
-        const apply = () => go(FBURLS.eventsUrl(p, cur.filters));
+        const apply = () => go(FBURLS.eventsUrl({ ...p, locationName: cityName() }, cur.filters));
         const body = () => {
             const d = FBURLS.eventDates(p.datePreset, p.from, p.to);
             return el('div', {},
@@ -700,7 +704,7 @@
                 el('input', { type: 'text', value: p.query || '', oninput: (e) => { p.query = e.target.value; }, enterkeyhint: 'search' }),
                 el('div', { class: 'btns' },
                     el('button', { class: 'b p', onclick: apply }, 'Apply'),
-                    el('button', { class: 'b', onclick: () => saveSearchFromPage('events', { ...p, baseFilters: cur.filters, locationName: '', categoryName: '' }, 'Events ' + FBURLS.describeDates(p)) }, 'Save search')),
+                    el('button', { class: 'b', onclick: () => saveSearchFromPage('events', { ...p, explore: undefined, filters: undefined, baseFilters: cur.filters, locationName: cityName(), categoryName: '' }, 'Events ' + FBURLS.describeDates(p)) }, 'Save search')),
                 el('div', { class: 'btns' },
                     p.locationId ? el('button', { class: 'b', onclick: () => savePlace('ev_location', p.locationId, pageFilterName('Location') || 'City') }, 'Save city') : null,
                     p.categoryId ? el('button', { class: 'b', onclick: () => savePlace('ev_category', p.categoryId, pageFilterName('Category') || 'Category') }, 'Save category') : null),
@@ -860,6 +864,45 @@
         return lines.filter((t, i, arr) => arr.indexOf(t) === i && t.length < 200);
     }
 
+    // The dates a city page (no keyword) was opened for, if any.
+    function wantedDates() {
+        const p = FBURLS.parseEventsUrl(location.href);
+        if (!p || !p.explore) return null;
+        if (p.from) return { from: p.from, to: p.to };
+        try {
+            const s = JSON.parse(sessionStorage.getItem('fbskins.dates') || 'null');
+            const m = s && s.path === location.pathname && String(s.dates).match(/^(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/);
+            if (m) return { from: m[1], to: m[2] };
+        } catch (e) { /* ignore */ }
+        return null;
+    }
+
+    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    // Turn a card's date line ("Sat, Dec 19 at 8 PM", "Tomorrow at 7 PM",
+    // "Happening now") into YYYY-MM-DD, or '' when it can't tell.
+    function cardDay(text, now = new Date()) {
+        const t = String(text || '').toLowerCase();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const shift = (n) => FBURLS.ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n));
+        if (/^(happening now|today|tonight)/.test(t)) return shift(0);
+        if (/^tomorrow/.test(t)) return shift(1);
+        const m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,\s*(\d{4}))?/);
+        if (m) {
+            const month = MONTHS.indexOf(m[1]);
+            let year = m[3] ? Number(m[3]) : today.getFullYear();
+            let d = new Date(year, month, Number(m[2]));
+            if (!m[3] && d < new Date(today.getFullYear(), today.getMonth(), today.getDate() - 31)) d = new Date(year + 1, month, Number(m[2]));
+            return FBURLS.ymd(d);
+        }
+        const w = t.match(/^(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/);
+        if (w) {
+            const diff = (WEEKDAYS.indexOf(w[1]) - today.getDay() + 7) % 7;
+            return shift(diff);
+        }
+        return '';
+    }
+
     function eventCards() {
         const mains = Array.from(document.querySelectorAll('[role="main"]'));
         const scopes = mains.length ? mains : [document.body];
@@ -907,6 +950,7 @@
         window.scrollTo(0, document.documentElement.scrollHeight);
     }
 
+    let lastAutoMore = { count: -1, tries: 0 };
     function renderPhone() {
         if (!root) return;
         const want = phoneViewWanted() && !phoneHidden;
@@ -924,7 +968,14 @@
         if (fab) fab.style.display = 'none';
         const list = phoneEl.querySelector('.list');
         const keepScroll = list ? list.scrollTop : 0;
-        const cards = eventCards();
+        const allCards = eventCards();
+        const range = wantedDates();
+        const cards = range ? allCards.filter((c) => { const day = cardDay(c.date); return !day || (day >= range.from && day <= range.to); }) : allCards;
+        // Few matches on a city page: ask Facebook for more, a few times.
+        if (range && cards.length < 8 && allCards.length && allCards.length !== lastAutoMore.count && lastAutoMore.tries < 6) {
+            lastAutoMore = { count: allCards.length, tries: lastAutoMore.tries + 1 };
+            setTimeout(loadMoreFromFacebook, 400);
+        }
         const s = activeSearch();
         const listEl = el('div', { class: 'list' },
             cards.length ? cards.map((c) => el('a', { class: 'card', href: c.href },
@@ -935,8 +986,8 @@
                     el('div', { class: 'title', text: c.title }),
                     c.place ? el('div', { class: 'place', text: c.place }) : null,
                     c.social ? el('div', { class: 'social', text: c.social }) : null)))
-                : el('p', { class: 'muted empty', text: 'Waiting for Facebook’s results… If nothing shows, tap “Facebook page” to see what Facebook is showing.' }),
-            cards.length ? el('button', { class: 'b more', onclick: () => { loadMoreFromFacebook(); setTimeout(renderPhone, 1500); } }, 'Load more') : null);
+                : el('p', { class: 'muted empty', text: range && allCards.length ? 'No events on these dates yet. Loading more from Facebook… Tap “Load more” to keep looking.' : 'Waiting for Facebook’s results… If nothing shows, tap “Facebook page” to see what Facebook is showing.' }),
+            allCards.length ? el('button', { class: 'b more', onclick: () => { loadMoreFromFacebook(); setTimeout(renderPhone, 1500); } }, 'Load more') : null);
         phoneEl.replaceChildren(
             el('div', { class: 'phead' },
                 el('div', { class: 'ptitle' }, 'Events', el('span', { class: 'count', text: cards.length ? ' · ' + cards.length : '' }),
@@ -969,6 +1020,7 @@
                 lastPath = now;
                 newIds = new Set();
                 seenState = null;
+                lastAutoMore = { count: -1, tries: 0 };
                 adCount = 0;
                 if (sheet) sheet.hidden = true;
             }
