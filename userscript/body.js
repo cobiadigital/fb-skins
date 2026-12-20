@@ -480,7 +480,19 @@
     }
 
     function toggleSheet() {
-        if (sheet.hidden) { renderSheet(); sheet.hidden = false; } else sheet.hidden = true;
+        if (sheet.hidden) openSheet(); else sheet.hidden = true;
+    }
+
+    // Open the filter sheet, then refresh saved cities and categories from the
+    // app in the background so ones saved elsewhere (or just now) show up.
+    function openSheet() {
+        renderSheet();
+        sheet.hidden = false;
+        if (!connected()) return;
+        const before = JSON.stringify(places);
+        loadPlaces(true).then(() => {
+            if (!sheet.hidden && JSON.stringify(places) !== before && sheet.querySelector('select')) renderSheet();
+        });
     }
 
     function go(url) { location.href = url; }
@@ -506,6 +518,11 @@
         if (!name) return;
         const r = await request('POST', '/api/places', { kind, id, name });
         toast(r.status === 201 ? 'Saved' : (r.data.error || 'Could not save'));
+        if (r.status === 201) {
+            await loadPlaces(true);
+            if (!sheet.hidden) renderSheet();
+            if (phoneEl) renderPhone();
+        }
     }
 
     function header(title) {
@@ -874,7 +891,7 @@
                     newIds.size ? el('span', { class: 'pill', text: newIds.size + ' new' }) : null),
                 el('div', { class: 'psum', text: s ? s.name + ' · ' + phoneSummary() : phoneSummary() }),
                 el('div', { class: 'btns' },
-                    el('button', { class: 'b p', onclick: () => { renderSheet(); sheet.hidden = false; } }, 'Filters'),
+                    el('button', { class: 'b p', onclick: openSheet }, 'Filters'),
                     el('button', { class: 'b', onclick: () => { phoneHidden = true; phoneForced = false; try { sessionStorage.setItem('fbskins.phoneHidden', '1'); sessionStorage.removeItem('fbskins.phoneForced'); } catch (e) { /* ignore */ } renderPhone(); toast('Tap FB+ › Phone view to come back'); } }, 'Facebook page'))),
             listEl);
         listEl.scrollTop = keepScroll;
