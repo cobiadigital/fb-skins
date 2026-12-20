@@ -1,6 +1,6 @@
 {
   "name": "fb-skins",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "Friendlier Facebook Marketplace and Events: saved searches, NEW badges, ad hiding. Cloudflare Worker + Safari userscript.",
   "scripts": {
